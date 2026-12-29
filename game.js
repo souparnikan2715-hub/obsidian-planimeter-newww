@@ -88,6 +88,8 @@
   let restrictedZones = [];
   let movingGlassObstacles = [];
   let visibilityZones = [];
+  let shatteringBoundaries = [];
+  let boundaryScheduleTimer = 5;
   let visSpawnTimer = 4;
   let windSoundTimer = 0;
 
@@ -490,6 +492,8 @@
     closedTerritories = [];
     resultAnimations = [];
     visibilityZones = [];
+    shatteringBoundaries = [];
+    boundaryScheduleTimer = 5;
     visSpawnTimer = 2.5;
     lastMeasuredArea = 0;
     lastAccuracy = null;
@@ -835,6 +839,45 @@
         audio.playClick();
       }
       if (vz.life <= 0) visibilityZones.splice(i, 1);
+    }
+
+    // Scheduled Shattering Boundaries (Warning -> Active Fracture -> Shatter)
+    boundaryScheduleTimer -= dt;
+    if (boundaryScheduleTimer <= 0 && shatteringBoundaries.length < 2) {
+      boundaryScheduleTimer = Math.max(4, 9 - selectedLevel);
+      const isHoriz = Math.random() < 0.5;
+      shatteringBoundaries.push({
+        isHoriz,
+        pos: isHoriz ? 120 + Math.random() * Math.max(60, height - 240) : 120 + Math.random() * Math.max(60, width - 240),
+        warnTimer: 1.6,
+        activeTimer: 2.2,
+      });
+      audio.playClick();
+    }
+    for (let i = shatteringBoundaries.length - 1; i >= 0; i--) {
+      const sb = shatteringBoundaries[i];
+      if (sb.warnTimer > 0) {
+        sb.warnTimer -= dt;
+        if (sb.warnTimer <= 0) audio.playGlassShatter();
+      } else {
+        sb.activeTimer -= dt;
+        const dist = sb.isHoriz ? Math.abs(player.y - sb.pos) : Math.abs(player.x - sb.pos);
+        if (player.invulnTimer <= 0 && dist < player.radius + 6) {
+          player.health -= 20;
+          player.invulnTimer = 0.85;
+          shakeTime = 0.28;
+          combo = 1;
+          audio.playGlassShatter();
+          spawnParticles(player.x, player.y, "#f43f5e", 18, 250);
+          showBoundaryFeedback("FRACTURE LINE HIT!", "#f43f5e");
+          updateHUD();
+          if (player.health <= 0) {
+            endGame();
+            return;
+          }
+        }
+        if (sb.activeTimer <= 0) shatteringBoundaries.splice(i, 1);
+      }
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -1184,6 +1227,32 @@
         ctx.beginPath();
         ctx.arc(player.x, player.y, player.radius * 0.45, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+      }
+
+      // Scheduled Shattering Boundaries (Warning & Fracture Line)
+      for (const sb of shatteringBoundaries) {
+        ctx.save();
+        if (sb.warnTimer > 0) {
+          ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 8]);
+        } else {
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 5;
+          ctx.shadowColor = "#f43f5e";
+          ctx.shadowBlur = 16;
+        }
+        ctx.beginPath();
+        if (sb.isHoriz) {
+          ctx.moveTo(0, sb.pos);
+          ctx.lineTo(width, sb.pos);
+        } else {
+          ctx.moveTo(sb.pos, 0);
+          ctx.lineTo(sb.pos, height);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
       }
 
