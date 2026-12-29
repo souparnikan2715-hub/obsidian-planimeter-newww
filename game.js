@@ -76,6 +76,7 @@
     1: { name: "Ember Quarry", hazardBase: 3, hazardMax: 10, speedMult: 1.0 },
     2: { name: "Crystal Cavern", hazardBase: 5, hazardMax: 14, speedMult: 1.25 },
     3: { name: "Obsidian Core", hazardBase: 7, hazardMax: 18, speedMult: 1.5 },
+    4: { name: "Shattered Abyss", hazardBase: 9, hazardMax: 22, speedMult: 1.7 },
   };
   let selectedLevel = 1;
 
@@ -245,8 +246,12 @@
     }
   }
 
+  const TARGET_SHAPES = ["Triangle", "Quad", "Pentagon", "Hexagon"];
+  let targetShape = "Quad";
+
   function generateTargetArea() {
     targetArea = 6 + Math.floor(Math.random() * (10 + selectedLevel * 4));
+    targetShape = TARGET_SHAPES[Math.floor(Math.random() * TARGET_SHAPES.length)];
   }
 
   function polygonCentroid(pts) {
@@ -557,7 +562,7 @@
     bestEl.textContent = bestScore;
     comboEl.textContent = `x${combo}`;
     levelEl.textContent = selectedLevel;
-    targetAreaEl.textContent = targetArea;
+    targetAreaEl.textContent = `${targetShape} ${targetArea}`;
     measuredAreaEl.textContent = lastMeasuredArea;
     accuracyEl.textContent = lastAccuracy === null ? "--%" : `${lastAccuracy}%`;
     timerEl.textContent = `${Math.ceil(levelTimer)}s`;
@@ -1256,17 +1261,19 @@
       localStorage.setItem("obsidian_best_v1", String(bestScore));
     }
     let unlockMsg = "";
-    if (selectedLevel >= unlockedLevel && selectedLevel < 3) {
+    if (selectedLevel >= unlockedLevel && selectedLevel < 4) {
       unlockedLevel = selectedLevel + 1;
       localStorage.setItem("obsidian_unlocked_v1", String(unlockedLevel));
       syncLevelLocks();
       unlockMsg = ` • LEVEL ${unlockedLevel} UNLOCKED!`;
     }
+    const achievement =
+      lastAccuracy >= 90 ? " • Achievement: Precision Master!" : levelTimer >= 30 ? " • Achievement: Speed Runner!" : "";
     victoryStarsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-    victoryRewardEl.textContent = `Acc Bonus: +${totalAccuracyBonus} • Time Bonus: +${timeBonus}${unlockMsg}`;
+    victoryRewardEl.textContent = `Acc Bonus: +${totalAccuracyBonus} • Time Bonus: +${timeBonus}${achievement}${unlockMsg}`;
     victoryScoreEl.textContent = score;
     victoryTimeEl.textContent = `${Math.ceil(levelTimer)}s`;
-    nextLevelBtn.classList.toggle("hidden", selectedLevel >= 3);
+    nextLevelBtn.classList.toggle("hidden", selectedLevel >= 4);
     tutorialBanner.classList.add("hidden");
     overlay.classList.remove("hidden");
     showModal(victoryModal);
@@ -1316,7 +1323,7 @@
   document.getElementById("gameOverMenuBtn").addEventListener("click", returnToMenu);
   document.getElementById("victoryMenuBtn").addEventListener("click", returnToMenu);
   nextLevelBtn.addEventListener("click", () => {
-    if (selectedLevel < 3) selectedLevel++;
+    if (selectedLevel < 4) selectedLevel++;
     startGame();
   });
   skipTutorialBtn.addEventListener("click", () => {
