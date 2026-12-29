@@ -87,6 +87,8 @@
   let fogLayers = [];
   let restrictedZones = [];
   let movingGlassObstacles = [];
+  let visibilityZones = [];
+  let visSpawnTimer = 4;
   let windSoundTimer = 0;
 
   function initQuarryScenery() {
@@ -487,6 +489,8 @@
     activeBoundary = [];
     closedTerritories = [];
     resultAnimations = [];
+    visibilityZones = [];
+    visSpawnTimer = 2.5;
     lastMeasuredArea = 0;
     lastAccuracy = null;
     levelTimer = 60;
@@ -811,6 +815,26 @@
           return;
         }
       }
+    }
+
+    // Temporary Visibility Zones (reveal hidden objectives + countdown + warning)
+    visSpawnTimer -= dt;
+    if (visSpawnTimer <= 0 && visibilityZones.length < 2) {
+      visSpawnTimer = 7;
+      const vx = 100 + Math.random() * Math.max(80, width - 200);
+      const vy = 100 + Math.random() * Math.max(80, height - 200);
+      visibilityZones.push({ x: vx, y: vy, r: 10, maxR: 120, life: 5.5, maxLife: 5.5, warnTick: 3 });
+      audio.playArmLatch();
+    }
+    for (let i = visibilityZones.length - 1; i >= 0; i--) {
+      const vz = visibilityZones[i];
+      vz.life -= dt;
+      vz.r += (vz.maxR - vz.r) * Math.min(1, dt * 8);
+      if (vz.life <= 2.2 && Math.ceil(vz.life) < vz.warnTick) {
+        vz.warnTick = Math.ceil(vz.life);
+        audio.playClick();
+      }
+      if (vz.life <= 0) visibilityZones.splice(i, 1);
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -1212,6 +1236,33 @@
       ctx.beginPath();
       ctx.arc(planimeter.smoothX, planimeter.smoothY, 170, 0, Math.PI * 2);
       ctx.fill();
+
+      // Temporary Visibility Zones (Reveal Rings & Countdown)
+      for (const vz of visibilityZones) {
+        const isWarn = vz.life <= 2.0;
+        ctx.save();
+        const revealGrad = ctx.createRadialGradient(vz.x, vz.y, 10, vz.x, vz.y, vz.r);
+        revealGrad.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+        revealGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = revealGrad;
+        ctx.beginPath();
+        ctx.arc(vz.x, vz.y, vz.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = isWarn ? "#f43f5e" : "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(vz.x, vz.y, vz.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = isWarn ? "#f43f5e" : "#e0f2fe";
+        ctx.font = "700 11px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`REVEAL ${vz.life.toFixed(1)}s`, vz.x, vz.y - vz.r - 6);
+        ctx.restore();
+      }
     }
 
     ctx.restore();
