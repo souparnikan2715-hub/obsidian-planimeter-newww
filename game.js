@@ -146,6 +146,93 @@
   let hazards = [];
   let particles = [];
 
+  // Territory Boundary Drawing & Grid Snapping
+  const GRID_SIZE = 52;
+  let activeBoundary = [];
+  let closedTerritories = [];
+  let hoverSnap = { x: 0, y: 0, valid: true };
+  let boundaryFeedback = { text: "", color: "#22d3ee", timer: 0 };
+
+  function snapToGrid(val) {
+    return Math.round(val / GRID_SIZE) * GRID_SIZE;
+  }
+
+  function segmentsIntersect(a, b, c, d) {
+    const ccw = (p1, p2, p3) => (p3.y - p1.y) * (p2.x - p1.x) > (p2.y - p1.y) * (p3.x - p1.x);
+    return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d);
+  }
+
+  function isSegmentValid(pts, nextPt, isClosing = false) {
+    if (pts.length === 0) return true;
+    const last = pts[pts.length - 1];
+    if (Math.hypot(nextPt.x - last.x, nextPt.y - last.y) < 10) return false;
+    const limit = isClosing ? pts.length - 2 : pts.length - 2;
+    for (let i = 0; i < limit; i++) {
+      if (isClosing && i === 0) continue;
+      if (segmentsIntersect(last, nextPt, pts[i], pts[i + 1])) return false;
+    }
+    return true;
+  }
+
+  function polygonArea(pts) {
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const j = (i + 1) % pts.length;
+      area += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+    }
+    return Math.abs(area) / 2;
+  }
+
+  function showBoundaryFeedback(text, color) {
+    boundaryFeedback = { text, color, timer: 1.4 };
+  }
+
+  function addBoundaryVertex(vx, vy) {
+    const sx = snapToGrid(vx);
+    const sy = snapToGrid(vy);
+    if (activeBoundary.length >= 3) {
+      const start = activeBoundary[0];
+      if (Math.hypot(sx - start.x, sy - start.y) < GRID_SIZE * 0.6) {
+        closeBoundary();
+        return;
+      }
+    }
+    if (!isSegmentValid(activeBoundary, { x: sx, y: sy }, false)) {
+      audio.playHit();
+      showBoundaryFeedback("INVALID: SELF-INTERSECTION", "#f43f5e");
+      return;
+    }
+    activeBoundary.push({ x: sx, y: sy });
+    audio.playArmLatch();
+    spawnParticles(sx, sy, "#22d3ee", 8, 120);
+  }
+
+  function closeBoundary() {
+    if (activeBoundary.length < 3) {
+      audio.playHit();
+      showBoundaryFeedback("NEED 3+ VERTICES TO CLOSE", "#f43f5e");
+      return;
+    }
+    if (!isSegmentValid(activeBoundary, activeBoundary[0], true)) {
+      audio.playHit();
+      showBoundaryFeedback("INVALID: CLOSING LINE CROSSES", "#f43f5e");
+      return;
+    }
+    const area = Math.round(polygonArea(activeBoundary) / (GRID_SIZE * GRID_SIZE));
+    const bonus = Math.max(25, area * 15 * combo);
+    score += bonus;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem("obsidian_best_v1", String(bestScore));
+    }
+    closedTerritories.push([...activeBoundary]);
+    if (closedTerritories.length > 6) closedTerritories.shift();
+    activeBoundary = [];
+    audio.playCollect(combo + 2);
+    showBoundaryFeedback(`TERRITORY CLAIMED +${bonus}`, "#34d399");
+    updateHUD();
+  }
+
   // Input
   const keys = new Set();
   const pointer = { active: false, x: width / 2, y: height / 2 };
@@ -156,6 +243,14 @@
     if (k === " " && state === STATE.PLAYING) {
       e.preventDefault();
       triggerDash();
+    } else if ((k === "e" || k === "enter") && state === STATE.PLAYING) {
+      e.preventDefault();
+      addBoundaryVertex(player.x, player.y);
+    } else if (k === "c" && state === STATE.PLAYING) {
+      closeBoundary();
+    } else if ((k === "x" || k === "backspace") && state === STATE.PLAYING) {
+      activeBoundary.pop();
+      audio.playClick();
     } else if ((k === "p" || k === "escape") && (state === STATE.PLAYING || state === STATE.PAUSED)) {
       togglePause();
     }
@@ -165,11 +260,17 @@
 
   canvas.addEventListener("pointerdown", (e) => {
     if (state !== STATE.PLAYING) return;
+    if (e.button === 0) {
+      addBoundaryVertex(e.clientX, e.clientY);
+    }
     pointer.active = true;
     pointer.x = e.clientX;
     pointer.y = e.clientY;
   });
   window.addEventListener("pointermove", (e) => {
+    hoverSnap.x = snapToGrid(e.clientX);
+    hoverSnap.y = snapToGrid(e.clientY);
+    hoverSnap.valid = isSegmentValid(activeBoundary, hoverSnap, false);
     if (!pointer.active) return;
     pointer.x = e.clientX;
     pointer.y = e.clientY;
@@ -208,6 +309,9 @@
     shards = [];
     hazards = [];
     particles = [];
+    activeBoundary = [];
+    closedTerritories = [];
+    boundaryFeedback.timer = 0;
 
     for (let i = 0; i < 4; i++) spawnShard();
     for (let i = 0; i < cfg.hazardBase; i++) spawnHazard();
@@ -294,6 +398,7 @@
   function update(dt) {
     const cfg = LEVELS[selectedLevel];
     elapsed += dt;
+    if (boundaryFeedback.timer > 0) boundaryFeedback.timer = Math.max(0, boundaryFeedback.timer - dt);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
     if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
@@ -511,6 +616,71 @@
     drawQuarryBackground(timestamp / 1000);
 
     if (state !== STATE.MENU) {
+      // Closed Territories
+      for (const poly of closedTerritories) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Active Territory Boundary & Grid Snap Preview
+      if (activeBoundary.length > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(activeBoundary[0].x, activeBoundary[0].y);
+        for (let i = 1; i < activeBoundary.length; i++) {
+          ctx.lineTo(activeBoundary[i].x, activeBoundary[i].y);
+        }
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        const lastPt = activeBoundary[activeBoundary.length - 1];
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(hoverSnap.x, hoverSnap.y);
+        ctx.strokeStyle = hoverSnap.valid ? "#34d399" : "#f43f5e";
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        for (let i = 0; i < activeBoundary.length; i++) {
+          ctx.fillStyle = i === 0 ? "#fbbf24" : "#22d3ee";
+          ctx.beginPath();
+          ctx.arc(activeBoundary[i].x, activeBoundary[i].y, i === 0 ? 6 : 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Snapped Grid Cursor Indicator
+      ctx.save();
+      ctx.strokeStyle = hoverSnap.valid ? "rgba(34, 211, 238, 0.6)" : "rgba(244, 63, 94, 0.85)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(hoverSnap.x, hoverSnap.y, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Valid/Invalid Boundary Feedback Banner
+      if (boundaryFeedback.timer > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, boundaryFeedback.timer * 1.5);
+        ctx.font = "700 14px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = boundaryFeedback.color;
+        ctx.fillText(boundaryFeedback.text, width / 2, 92);
+        ctx.restore();
+      }
+
       // Shards
       for (const s of shards) {
         const r = s.radius + Math.sin(s.pulse) * 2;
