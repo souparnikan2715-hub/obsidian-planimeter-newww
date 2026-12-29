@@ -211,6 +211,19 @@ class SoundEngine {
     const now = this.ctx.currentTime;
     this._playTone(680, now, 0.05, "sine", 0.12, this.sfxGain, 2600);
   }
+
+  playWheelTick(speedRatio = 0.5) {
+    this.init();
+    const now = this.ctx.currentTime;
+    const freq = 950 + Math.min(1, speedRatio) * 650;
+    this._playTone(freq, now, 0.025, "triangle", 0.06, this.sfxGain, 3400);
+  }
+
+  playArmLatch() {
+    this.init();
+    const now = this.ctx.currentTime;
+    this._playTone(220, now, 0.06, "square", 0.08, this.sfxGain, 700);
+  }
 }
 
 window.soundEngine = new SoundEngine();

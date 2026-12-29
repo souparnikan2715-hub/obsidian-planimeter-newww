@@ -113,7 +113,7 @@
 
   bestEl.textContent = bestScore;
 
-  // Player
+  // Player (Planimeter Tracer Head)
   const player = {
     x: width / 2,
     y: height / 2,
@@ -127,6 +127,19 @@
     dashTimer: 0,
     invulnTimer: 0,
     trail: [],
+    wheelAngle: 0,
+    lastTickAngle: 0,
+    measuredArea: 0,
+  };
+
+  // Articulated Planimeter Arm
+  const planimeter = {
+    poleX: width * 0.14,
+    poleY: height * 0.82,
+    elbowX: width * 0.3,
+    elbowY: height * 0.65,
+    smoothX: width / 2,
+    smoothY: height / 2,
   };
 
   let shards = [];
@@ -322,8 +335,40 @@
     player.y = Math.max(player.radius, Math.min(height - player.radius, player.y + player.vy * dt));
 
     player.trail.push({ x: player.x, y: player.y, alpha: 0.7 });
-    if (player.trail.length > 14) player.trail.shift();
-    for (const t of player.trail) t.alpha *= 0.88;
+    if (player.trail.length > 22) player.trail.shift();
+    for (const t of player.trail) t.alpha *= 0.91;
+
+    // Smooth planimeter tracer interpolation & tracing wheel rotation
+    const lerp = 1 - Math.exp(-16 * dt);
+    const prevX = planimeter.smoothX;
+    const prevY = planimeter.smoothY;
+    planimeter.smoothX += (player.x - planimeter.smoothX) * lerp;
+    planimeter.smoothY += (player.y - planimeter.smoothY) * lerp;
+
+    const moveDist = Math.hypot(planimeter.smoothX - prevX, planimeter.smoothY - prevY);
+    if (moveDist > 0.2) {
+      player.wheelAngle += moveDist * 0.085;
+      player.measuredArea += moveDist * 0.12;
+      if (Math.abs(player.wheelAngle - player.lastTickAngle) >= Math.PI / 4) {
+        player.lastTickAngle = player.wheelAngle;
+        audio.playWheelTick(Math.min(1, moveDist / 12));
+      }
+    }
+
+    // 2-bone Inverse Kinematics for articulated planimeter arm
+    planimeter.poleX = width * 0.12;
+    planimeter.poleY = height * 0.85;
+    const dxArm = planimeter.smoothX - planimeter.poleX;
+    const dyArm = planimeter.smoothY - planimeter.poleY;
+    const distArm = Math.max(20, Math.hypot(dxArm, dyArm));
+    const L1 = Math.max(distArm * 0.56, Math.min(width, height) * 0.42);
+    const L2 = L1;
+    const clampedD = Math.min(distArm, L1 + L2 - 4);
+    const baseAngle = Math.atan2(dyArm, dxArm);
+    const cosA = Math.max(-1, Math.min(1, (L1 * L1 + clampedD * clampedD - L2 * L2) / (2 * L1 * clampedD)));
+    const bendAngle = Math.acos(cosA);
+    planimeter.elbowX = planimeter.poleX + Math.cos(baseAngle - bendAngle) * L1;
+    planimeter.elbowY = planimeter.poleY + Math.sin(baseAngle - bendAngle) * L1;
 
     for (let i = shards.length - 1; i >= 0; i--) {
       const s = shards[i];
@@ -506,16 +551,57 @@
         ctx.restore();
       }
 
-      // Player trail
-      for (let i = 0; i < player.trail.length; i++) {
-        const t = player.trail[i];
-        ctx.fillStyle = `rgba(34, 211, 238, ${t.alpha * 0.35})`;
+      // Planimeter swept area trace
+      if (player.trail.length > 2) {
+        ctx.save();
         ctx.beginPath();
-        ctx.arc(t.x, t.y, player.radius * (i / player.trail.length) * 0.85, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(player.trail[0].x, player.trail[0].y);
+        for (let i = 1; i < player.trail.length; i++) {
+          ctx.lineTo(player.trail[i].x, player.trail[i].y);
+        }
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
       }
 
-      // Player
+      // Articulated Planimeter Arm (Pole -> Elbow -> Tracer)
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(planimeter.poleX, planimeter.poleY);
+      ctx.lineTo(planimeter.elbowX, planimeter.elbowY);
+      ctx.lineTo(planimeter.smoothX, planimeter.smoothY);
+      ctx.stroke();
+
+      // Pole & Elbow joints
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(planimeter.poleX, planimeter.poleY, 7, 0, Math.PI * 2);
+      ctx.arc(planimeter.elbowX, planimeter.elbowY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Movable Rotating Tracing Wheel at Tracer Head
+      ctx.translate(planimeter.smoothX, planimeter.smoothY);
+      ctx.rotate(player.wheelAngle);
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 7, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (player.radius + 2), Math.sin(a) * (player.radius + 2));
+        ctx.lineTo(Math.cos(a) * (player.radius + 9), Math.sin(a) * (player.radius + 9));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Player Tracer Core
       if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 16) % 2 === 0) {
         ctx.save();
         ctx.fillStyle = "#22d3ee";
