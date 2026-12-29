@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Obsidian Planimeter — Canvas 2D Arcade</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" aria-label="Obsidian Planimeter Game Canvas"></canvas>
+
+    <!-- Top HUD -->
+    <header class="hud" id="hud">
+      <div class="hud-group">
+        <div class="stat-card">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-value" id="scoreValue">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">BEST</span>
+          <span class="stat-value" id="bestValue">0</span>
+        </div>
+        <div class="stat-card combo-card" id="comboCard">
+          <span class="stat-label">COMBO</span>
+          <span class="stat-value" id="comboValue">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="stat-card">
+          <span class="stat-label">INTEGRITY</span>
+          <div class="health-bar" aria-label="Integrity">
+            <div class="health-fill" id="healthFill"></div>
+          </div>
+        </div>
+        <button class="icon-btn" id="audioToggleBtn" title="Toggle Audio Settings" aria-label="Audio Settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" id="pauseBtn" title="Pause (P)" aria-label="Pause Game">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="6" y="4" width="4" height="16"></rect>
+            <rect x="14" y="4" width="4" height="16"></rect>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Audio Controls Drawer -->
+    <aside class="audio-panel hidden" id="audioPanel" aria-label="Volume Controls">
+      <div class="panel-header">
+        <h3>Audio Mixer</h3>
+        <button class="close-btn" id="closeAudioBtn" aria-label="Close Audio Mixer">&times;</button>
+      </div>
+      <div class="control-row">
+        <label for="masterVol">Master</label>
+        <input type="range" id="masterVol" min="0" max="100" value="75" />
+        <span class="vol-pct" id="masterVolPct">75%</span>
+      </div>
+      <div class="control-row">
+        <label for="musicVol">Music</label>
+        <input type="range" id="musicVol" min="0" max="100" value="55" />
+        <span class="vol-pct" id="musicVolPct">55%</span>
+      </div>
+      <div class="control-row">
+        <label for="sfxVol">SFX</label>
+        <input type="range" id="sfxVol" min="0" max="100" value="80" />
+        <span class="vol-pct" id="sfxVolPct">80%</span>
+      </div>
+      <div class="panel-footer">
+        <button class="btn btn-secondary btn-sm" id="muteAllBtn">Mute All</button>
+      </div>
+    </aside>
+
+    <!-- Start / Pause / Game Over Overlay -->
+    <main class="overlay" id="overlay">
+      <div class="modal" id="startModal">
+        <div class="badge">CANVAS 2D • WEB AUDIO</div>
+        <h1>OBSIDIAN PLANIMETER</h1>
+        <p class="subtitle">
+          Pilot the survey core. Collect luminous <strong>Data Shards</strong> to build your combo,
+          and evade incoming <strong>Obsidian Spikes</strong>.
+        </p>
+        <div class="controls-hint">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+          <span><kbd>Space</kbd> Dash</span>
+          <span><kbd>P</kbd> Pause</span>
+          <span>Touch / Drag Supported</span>
+        </div>
+        <button class="btn btn-primary" id="startBtn">LAUNCH CORE</button>
+      </div>
+
+      <div class="modal hidden" id="pauseModal">
+        <h2>SYSTEM PAUSED</h2>
+        <p class="subtitle">Take a breather or adjust your audio mix.</p>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="resumeBtn">RESUME</button>
+          <button class="btn btn-secondary" id="restartFromPauseBtn">RESTART</button>
+        </div>
+      </div>
+
+      <div class="modal hidden" id="gameOverModal">
+        <div class="badge badge-danger">CORE FRACTURED</div>
+        <h2>GAME OVER</h2>
+        <div class="final-stats">
+          <div>
+            <span class="stat-label">FINAL SCORE</span>
+            <strong id="finalScore">0</strong>
+          </div>
+          <div>
+            <span class="stat-label">BEST SCORE</span>
+            <strong id="finalBest">0</strong>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="restartBtn">PLAY AGAIN</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
