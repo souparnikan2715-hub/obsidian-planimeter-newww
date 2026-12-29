@@ -16,6 +16,7 @@
   const measuredAreaEl = document.getElementById("measuredAreaValue");
   const accuracyEl = document.getElementById("accuracyValue");
   const timerEl = document.getElementById("timerValue");
+  const timerCard = document.getElementById("timerCard");
   const lane1Fill = document.getElementById("lane1Fill");
   const lane2Fill = document.getElementById("lane2Fill");
   const lane1Text = document.getElementById("lane1Text");
@@ -195,6 +196,8 @@
   let lastAccuracy = null;
   let resultAnimations = [];
   let levelTimer = 60;
+  let lastWarnSec = 16;
+  let totalAccuracyBonus = 0;
   let territoriesClaimed = 0;
   let lanes = [
     { name: "Ember Lane", claimed: 0, goal: 2, completed: false, color: "#ff6b2b" },
@@ -321,7 +324,9 @@
     const isSuccess = lastAccuracy >= 70;
 
     if (isSuccess) {
-      const bonus = Math.max(30, Math.round(lastMeasuredArea * (lastAccuracy / 100) * 20 * combo));
+      const accBonus = Math.round(lastMeasuredArea * (lastAccuracy / 100) * 20 * combo);
+      const bonus = Math.max(30, accBonus);
+      totalAccuracyBonus += bonus;
       score += bonus;
       if (score > bestScore) {
         bestScore = score;
@@ -460,7 +465,10 @@
     lastMeasuredArea = 0;
     lastAccuracy = null;
     levelTimer = 60;
+    lastWarnSec = 16;
+    totalAccuracyBonus = 0;
     territoriesClaimed = 0;
+    timerCard.classList.remove("timer-warning");
     lanes = [
       { name: "Ember Lane", claimed: 0, goal: 2, completed: false, color: "#ff6b2b" },
       { name: "Crystal Lane", claimed: 0, goal: 2, completed: false, color: "#22d3ee" },
@@ -583,7 +591,17 @@
     const cfg = LEVELS[selectedLevel];
     elapsed += dt;
     levelTimer = Math.max(0, levelTimer - dt);
-    timerEl.textContent = `${Math.ceil(levelTimer)}s`;
+    const ceilSec = Math.ceil(levelTimer);
+    timerEl.textContent = `${ceilSec}s`;
+    if (ceilSec <= 15 && ceilSec > 0) {
+      timerCard.classList.add("timer-warning");
+      if (ceilSec < lastWarnSec) {
+        lastWarnSec = ceilSec;
+        audio.playClick();
+      }
+    } else {
+      timerCard.classList.remove("timer-warning");
+    }
     if (levelTimer <= 0) {
       endGame();
       return;
@@ -1109,7 +1127,8 @@
     audio.stopMusic();
     audio.playCollect(12);
     const stars = levelTimer >= 35 ? 3 : levelTimer >= 18 ? 2 : 1;
-    const reward = stars * 150 * selectedLevel;
+    const timeBonus = Math.ceil(levelTimer) * 15 * selectedLevel;
+    const reward = stars * 150 * selectedLevel + timeBonus;
     score += reward;
     if (score > bestScore) {
       bestScore = score;
@@ -1123,7 +1142,7 @@
       unlockMsg = ` • LEVEL ${unlockedLevel} UNLOCKED!`;
     }
     victoryStarsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-    victoryRewardEl.textContent = `Reward: +${reward} Obsidian Bonus${unlockMsg}`;
+    victoryRewardEl.textContent = `Acc Bonus: +${totalAccuracyBonus} • Time Bonus: +${timeBonus}${unlockMsg}`;
     victoryScoreEl.textContent = score;
     victoryTimeEl.textContent = `${Math.ceil(levelTimer)}s`;
     nextLevelBtn.classList.toggle("hidden", selectedLevel >= 3);

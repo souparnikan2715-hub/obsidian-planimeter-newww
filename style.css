@@ -561,6 +561,21 @@ kbd {
   background: linear-gradient(90deg, #22d3ee, #a855f7);
 }
 
+.timer-warning {
+  border-color: var(--accent-danger) !important;
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.45);
+  animation: pulseWarn 0.8s ease-in-out infinite alternate;
+}
+
+.timer-warning .stat-value {
+  color: var(--accent-danger);
+}
+
+@keyframes pulseWarn {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+
 @media (max-width: 600px) {
   .hud {
     padding: 10px 12px;
