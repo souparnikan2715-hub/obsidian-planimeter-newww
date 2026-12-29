@@ -15,7 +15,12 @@
   const targetAreaEl = document.getElementById("targetAreaValue");
   const measuredAreaEl = document.getElementById("measuredAreaValue");
   const accuracyEl = document.getElementById("accuracyValue");
+  const timerEl = document.getElementById("timerValue");
   const healthFill = document.getElementById("healthFill");
+
+  const tutorialBanner = document.getElementById("tutorialBanner");
+  const tutorialText = document.getElementById("tutorialText");
+  const skipTutorialBtn = document.getElementById("skipTutorialBtn");
 
   const overlay = document.getElementById("overlay");
   const startModal = document.getElementById("startModal");
@@ -24,7 +29,14 @@
   const settingsModal = document.getElementById("settingsModal");
   const creditsModal = document.getElementById("creditsModal");
   const pauseModal = document.getElementById("pauseModal");
+  const victoryModal = document.getElementById("victoryModal");
   const gameOverModal = document.getElementById("gameOverModal");
+
+  const victoryStarsEl = document.getElementById("victoryStars");
+  const victoryRewardEl = document.getElementById("victoryRewardText");
+  const victoryScoreEl = document.getElementById("victoryScore");
+  const victoryTimeEl = document.getElementById("victoryTime");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
 
   const finalScoreEl = document.getElementById("finalScore");
   const finalBestEl = document.getElementById("finalBest");
@@ -159,6 +171,37 @@
   let lastMeasuredArea = 0;
   let lastAccuracy = null;
   let resultAnimations = [];
+  let levelTimer = 60;
+  let territoriesClaimed = 0;
+  let unlockedLevel = Number(localStorage.getItem("obsidian_unlocked_v1") || 1);
+  let tutorialStep = 0; // 0 = inactive, 1 = place points, 2 = close, 3 = done
+
+  function syncLevelLocks() {
+    document.querySelectorAll(".level-card").forEach((card) => {
+      const lvl = Number(card.dataset.level);
+      const isLocked = lvl > unlockedLevel;
+      card.classList.toggle("locked", isLocked);
+      const tag = card.querySelector(".level-tag");
+      if (tag && isLocked) tag.textContent = "LOCKED";
+      else if (tag) tag.textContent = lvl === 1 ? "NORMAL" : lvl === 2 ? "HARD" : "INFERNO";
+    });
+  }
+  syncLevelLocks();
+
+  function updateTutorialUI() {
+    if (tutorialStep === 0 || state !== STATE.PLAYING) {
+      tutorialBanner.classList.add("hidden");
+      return;
+    }
+    tutorialBanner.classList.remove("hidden");
+    if (tutorialStep === 1) {
+      tutorialText.textContent = "Tutorial (1/3): Click or press E to place 3+ boundary points.";
+    } else if (tutorialStep === 2) {
+      tutorialText.textContent = "Tutorial (2/3): Click the gold start point or press C to close!";
+    } else if (tutorialStep === 3) {
+      tutorialText.textContent = "Tutorial (3/3): Claim 3 territories before time runs out to win!";
+    }
+  }
 
   function generateTargetArea() {
     targetArea = 6 + Math.floor(Math.random() * (10 + selectedLevel * 4));
@@ -226,6 +269,10 @@
     activeBoundary.push({ x: sx, y: sy });
     audio.playArmLatch();
     spawnParticles(sx, sy, "#22d3ee", 8, 120);
+    if (tutorialStep === 1 && activeBoundary.length >= 3) {
+      tutorialStep = 2;
+      updateTutorialUI();
+    }
   }
 
   function closeBoundary() {
@@ -259,6 +306,17 @@
       spawnParticles(center.x, center.y, "#34d399", 22, 220);
       resultAnimations.push({ x: center.x, y: center.y, radius: 10, maxRadius: 95, color: "#34d399", life: 0.65, maxLife: 0.65 });
       showBoundaryFeedback(`SUCCESS! ${lastAccuracy}% ACCURACY (+${bonus})`, "#34d399");
+      territoriesClaimed++;
+      if (tutorialStep === 2) {
+        tutorialStep = 3;
+        updateTutorialUI();
+      }
+      if (territoriesClaimed >= 3) {
+        activeBoundary = [];
+        updateHUD();
+        triggerVictory();
+        return;
+      }
       generateTargetArea();
     } else {
       combo = 1;
@@ -354,6 +412,9 @@
     resultAnimations = [];
     lastMeasuredArea = 0;
     lastAccuracy = null;
+    levelTimer = 60;
+    territoriesClaimed = 0;
+    tutorialStep = selectedLevel === 1 ? 1 : 0;
     generateTargetArea();
     boundaryFeedback.timer = 0;
 
@@ -420,6 +481,7 @@
     targetAreaEl.textContent = targetArea;
     measuredAreaEl.textContent = lastMeasuredArea;
     accuracyEl.textContent = lastAccuracy === null ? "--%" : `${lastAccuracy}%`;
+    timerEl.textContent = `${Math.ceil(levelTimer)}s`;
     const pct = Math.max(0, (player.health / player.maxHealth) * 100);
     healthFill.style.width = `${pct}%`;
     healthFill.style.background =
@@ -445,6 +507,12 @@
   function update(dt) {
     const cfg = LEVELS[selectedLevel];
     elapsed += dt;
+    levelTimer = Math.max(0, levelTimer - dt);
+    timerEl.textContent = `${Math.ceil(levelTimer)}s`;
+    if (levelTimer <= 0) {
+      endGame();
+      return;
+    }
     if (boundaryFeedback.timer > 0) boundaryFeedback.timer = Math.max(0, boundaryFeedback.timer - dt);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
@@ -889,6 +957,7 @@
     settingsModal,
     creditsModal,
     pauseModal,
+    victoryModal,
     gameOverModal,
   ];
 
@@ -905,6 +974,35 @@
     overlay.classList.add("hidden");
     hud.classList.remove("hidden");
     showModal(null);
+    updateTutorialUI();
+  }
+
+  function triggerVictory() {
+    state = STATE.GAMEOVER;
+    audio.stopMusic();
+    audio.playCollect(12);
+    const stars = levelTimer >= 35 ? 3 : levelTimer >= 18 ? 2 : 1;
+    const reward = stars * 150 * selectedLevel;
+    score += reward;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem("obsidian_best_v1", String(bestScore));
+    }
+    let unlockMsg = "";
+    if (selectedLevel >= unlockedLevel && selectedLevel < 3) {
+      unlockedLevel = selectedLevel + 1;
+      localStorage.setItem("obsidian_unlocked_v1", String(unlockedLevel));
+      syncLevelLocks();
+      unlockMsg = ` • LEVEL ${unlockedLevel} UNLOCKED!`;
+    }
+    victoryStarsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+    victoryRewardEl.textContent = `Reward: +${reward} Obsidian Bonus${unlockMsg}`;
+    victoryScoreEl.textContent = score;
+    victoryTimeEl.textContent = `${Math.ceil(levelTimer)}s`;
+    nextLevelBtn.classList.toggle("hidden", selectedLevel >= 3);
+    tutorialBanner.classList.add("hidden");
+    overlay.classList.remove("hidden");
+    showModal(victoryModal);
   }
 
   function returnToMenu() {
@@ -949,6 +1047,15 @@
   document.getElementById("pauseBtn").addEventListener("click", togglePause);
   document.getElementById("quitToMenuBtn").addEventListener("click", returnToMenu);
   document.getElementById("gameOverMenuBtn").addEventListener("click", returnToMenu);
+  document.getElementById("victoryMenuBtn").addEventListener("click", returnToMenu);
+  nextLevelBtn.addEventListener("click", () => {
+    if (selectedLevel < 3) selectedLevel++;
+    startGame();
+  });
+  skipTutorialBtn.addEventListener("click", () => {
+    tutorialStep = 0;
+    updateTutorialUI();
+  });
 
   document.getElementById("levelsBtn").addEventListener("click", () => {
     audio.playClick();
@@ -980,8 +1087,13 @@
 
   document.querySelectorAll(".level-card").forEach((card) => {
     card.addEventListener("click", () => {
+      const lvl = Number(card.dataset.level);
+      if (lvl > unlockedLevel) {
+        audio.playHit();
+        return;
+      }
       audio.playClick();
-      selectedLevel = Number(card.dataset.level);
+      selectedLevel = lvl;
       document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
       card.classList.add("active");
     });

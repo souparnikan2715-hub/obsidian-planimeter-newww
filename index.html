@@ -41,6 +41,10 @@
           <span class="stat-label">ACCURACY</span>
           <span class="stat-value" id="accuracyValue">--%</span>
         </div>
+        <div class="stat-card">
+          <span class="stat-label">TIME</span>
+          <span class="stat-value" id="timerValue">60s</span>
+        </div>
       </div>
 
       <div class="hud-group hud-right">
@@ -207,6 +211,28 @@
         </div>
       </div>
 
+      <!-- Victory Modal -->
+      <div class="modal hidden" id="victoryModal">
+        <div class="badge">QUARRY CONQUERED</div>
+        <h2>VICTORY!</h2>
+        <div class="stars-display" id="victoryStars">★★★</div>
+        <p class="subtitle" id="victoryRewardText">Reward: +250 Obsidian Bonus</p>
+        <div class="final-stats">
+          <div>
+            <span class="stat-label">FINAL SCORE</span>
+            <strong id="victoryScore">0</strong>
+          </div>
+          <div>
+            <span class="stat-label">TIME LEFT</span>
+            <strong id="victoryTime">0s</strong>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="nextLevelBtn">NEXT LEVEL</button>
+          <button class="btn btn-secondary" id="victoryMenuBtn">MENU</button>
+        </div>
+      </div>
+
       <!-- Game Over Modal -->
       <div class="modal hidden" id="gameOverModal">
         <div class="badge badge-danger">CORE FRACTURED</div>
@@ -227,6 +253,11 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <div class="tutorial-banner hidden" id="tutorialBanner">
+    <span class="tutorial-step" id="tutorialText">Step 1: Click or press E to place 3+ boundary points.</span>
+    <button class="close-btn" id="skipTutorialBtn" title="Dismiss Tutorial">&times;</button>
   </div>
 
   <script src="audio.js"></script>
