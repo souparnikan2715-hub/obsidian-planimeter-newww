@@ -253,6 +253,14 @@ class SoundEngine {
       this._playTone(freq, now + i * 0.025, 0.09, "sine", 0.14, this.sfxGain, 4500);
     });
   }
+
+  playVictoryFanfare() {
+    this.init();
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      this._playTone(freq, now + i * 0.11, 0.35, "triangle", 0.2, this.musicGain, 3200);
+    });
+  }
 }
 
 window.soundEngine = new SoundEngine();

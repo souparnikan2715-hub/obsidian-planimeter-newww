@@ -1401,7 +1401,7 @@
   function triggerVictory() {
     state = STATE.GAMEOVER;
     audio.stopMusic();
-    audio.playCollect(12);
+    audio.playVictoryFanfare();
     const stars = levelTimer >= 35 ? 3 : levelTimer >= 18 ? 2 : 1;
     const timeBonus = Math.ceil(levelTimer) * 15 * selectedLevel;
     const reward = stars * 150 * selectedLevel + timeBonus;
