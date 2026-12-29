@@ -77,6 +77,7 @@
     2: { name: "Crystal Cavern", hazardBase: 5, hazardMax: 14, speedMult: 1.25 },
     3: { name: "Obsidian Core", hazardBase: 7, hazardMax: 18, speedMult: 1.5 },
     4: { name: "Shattered Abyss", hazardBase: 9, hazardMax: 22, speedMult: 1.7 },
+    5: { name: "Abyssal Singularity", hazardBase: 11, hazardMax: 26, speedMult: 1.9 },
   };
   let selectedLevel = 1;
 
@@ -1390,7 +1391,7 @@
       localStorage.setItem("obsidian_best_v1", String(bestScore));
     }
     let unlockMsg = "";
-    if (selectedLevel >= unlockedLevel && selectedLevel < 4) {
+    if (selectedLevel >= unlockedLevel && selectedLevel < 5) {
       unlockedLevel = selectedLevel + 1;
       localStorage.setItem("obsidian_unlocked_v1", String(unlockedLevel));
       syncLevelLocks();
@@ -1398,11 +1399,12 @@
     }
     const achievement =
       lastAccuracy >= 90 ? " • Achievement: Precision Master!" : levelTimer >= 30 ? " • Achievement: Speed Runner!" : "";
+    spawnParticles(width / 2, height / 2, "#fbbf24", 40, 320);
     victoryStarsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-    victoryRewardEl.textContent = `Acc Bonus: +${totalAccuracyBonus} • Time Bonus: +${timeBonus}${achievement}${unlockMsg}`;
+    victoryRewardEl.textContent = `Territories: ${territoriesClaimed} • Acc Bonus: +${totalAccuracyBonus} • Time Bonus: +${timeBonus}${achievement}${unlockMsg}`;
     victoryScoreEl.textContent = score;
     victoryTimeEl.textContent = `${Math.ceil(levelTimer)}s`;
-    nextLevelBtn.classList.toggle("hidden", selectedLevel >= 4);
+    nextLevelBtn.classList.toggle("hidden", selectedLevel >= 5);
     tutorialBanner.classList.add("hidden");
     overlay.classList.remove("hidden");
     showModal(victoryModal);
@@ -1452,7 +1454,7 @@
   document.getElementById("gameOverMenuBtn").addEventListener("click", returnToMenu);
   document.getElementById("victoryMenuBtn").addEventListener("click", returnToMenu);
   nextLevelBtn.addEventListener("click", () => {
-    if (selectedLevel < 4) selectedLevel++;
+    if (selectedLevel < 5) selectedLevel++;
     startGame();
   });
   skipTutorialBtn.addEventListener("click", () => {
