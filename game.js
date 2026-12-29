@@ -120,11 +120,11 @@
       alpha: 0.08 + Math.random() * 0.14,
     }));
 
-    fogLayers = Array.from({ length: 6 }, (_, i) => ({
+    fogLayers = Array.from({ length: 10 }, (_, i) => ({
       x: Math.random() * width,
-      y: (height / 6) * i + Math.random() * 60,
-      vx: (i % 2 === 0 ? 1 : -1) * (12 + Math.random() * 16),
-      r: Math.max(width, height) * (0.28 + Math.random() * 0.15),
+      y: (height / 10) * i + Math.random() * 50,
+      vx: (i % 2 === 0 ? 1 : -1) * (16 + Math.random() * 20),
+      r: Math.max(width, height) * (0.3 + Math.random() * 0.18),
     }));
 
     restrictedZones = [
@@ -896,7 +896,7 @@
       ctx.restore();
     }
 
-    // Two Independent Quarry Lanes Divider & Ambient Terrain Glow
+    // Two Independent Quarry Lanes Divider & Narrow Interconnected Pathways
     ctx.save();
     ctx.strokeStyle = "rgba(251, 191, 36, 0.28)";
     ctx.lineWidth = 2;
@@ -906,6 +906,15 @@
     ctx.lineTo(width / 2, height);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Narrow glowing pathways bridging the two quarry lanes
+    [height * 0.3, height * 0.7].forEach((py) => {
+      ctx.fillStyle = "rgba(34, 211, 238, 0.08)";
+      ctx.fillRect(width * 0.42, py - 24, width * 0.16, 48);
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(width * 0.42, py - 24, width * 0.16, 48);
+    });
     ctx.restore();
 
     // Glowing quarry crystals along the cavern walls

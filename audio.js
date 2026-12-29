@@ -100,10 +100,10 @@ class SoundEngine {
     if (this.isMusicPlaying) return;
     this.isMusicPlaying = true;
 
-    // Deep volcanic ambient + crystalline chime sequence (D minor / Phrygian)
-    const bassNotes = [73.42, 73.42, 77.78, 65.41, 73.42, 87.31, 82.41, 65.41];
-    const crystalNotes = [440.0, 523.25, 587.33, 659.25, 523.25, 440.0, 392.0, 349.23];
-    const stepMs = 240;
+    // Intense fantasy quarry synthwave + orchestral chime sequence (D minor / Phrygian)
+    const bassNotes = [73.42, 73.42, 87.31, 65.41, 73.42, 98.0, 82.41, 65.41];
+    const crystalNotes = [440.0, 523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25];
+    const stepMs = 180;
 
     const tick = () => {
       if (!this.isMusicPlaying || !this.ctx) return;
