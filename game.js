@@ -12,6 +12,9 @@
   const bestEl = document.getElementById("bestValue");
   const comboEl = document.getElementById("comboValue");
   const levelEl = document.getElementById("levelValue");
+  const targetAreaEl = document.getElementById("targetAreaValue");
+  const measuredAreaEl = document.getElementById("measuredAreaValue");
+  const accuracyEl = document.getElementById("accuracyValue");
   const healthFill = document.getElementById("healthFill");
 
   const overlay = document.getElementById("overlay");
@@ -152,6 +155,24 @@
   let closedTerritories = [];
   let hoverSnap = { x: 0, y: 0, valid: true };
   let boundaryFeedback = { text: "", color: "#22d3ee", timer: 0 };
+  let targetArea = 12;
+  let lastMeasuredArea = 0;
+  let lastAccuracy = null;
+  let resultAnimations = [];
+
+  function generateTargetArea() {
+    targetArea = 6 + Math.floor(Math.random() * (10 + selectedLevel * 4));
+  }
+
+  function polygonCentroid(pts) {
+    let cx = 0;
+    let cy = 0;
+    for (const p of pts) {
+      cx += p.x;
+      cy += p.y;
+    }
+    return { x: cx / pts.length, y: cy / pts.length };
+  }
 
   function snapToGrid(val) {
     return Math.round(val / GRID_SIZE) * GRID_SIZE;
@@ -218,18 +239,37 @@
       showBoundaryFeedback("INVALID: CLOSING LINE CROSSES", "#f43f5e");
       return;
     }
-    const area = Math.round(polygonArea(activeBoundary) / (GRID_SIZE * GRID_SIZE));
-    const bonus = Math.max(25, area * 15 * combo);
-    score += bonus;
-    if (score > bestScore) {
-      bestScore = score;
-      localStorage.setItem("obsidian_best_v1", String(bestScore));
+    const exactArea = polygonArea(activeBoundary) / (GRID_SIZE * GRID_SIZE);
+    lastMeasuredArea = Number(exactArea.toFixed(1));
+    const errorRatio = Math.abs(exactArea - targetArea) / Math.max(1, targetArea);
+    lastAccuracy = Math.max(0, Math.round((1 - errorRatio) * 100));
+    const center = polygonCentroid(activeBoundary);
+    const isSuccess = lastAccuracy >= 70;
+
+    if (isSuccess) {
+      const bonus = Math.max(30, Math.round(lastMeasuredArea * (lastAccuracy / 100) * 20 * combo));
+      score += bonus;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("obsidian_best_v1", String(bestScore));
+      }
+      closedTerritories.push([...activeBoundary]);
+      if (closedTerritories.length > 6) closedTerritories.shift();
+      audio.playCollect(combo + 2);
+      spawnParticles(center.x, center.y, "#34d399", 22, 220);
+      resultAnimations.push({ x: center.x, y: center.y, radius: 10, maxRadius: 95, color: "#34d399", life: 0.65, maxLife: 0.65 });
+      showBoundaryFeedback(`SUCCESS! ${lastAccuracy}% ACCURACY (+${bonus})`, "#34d399");
+      generateTargetArea();
+    } else {
+      combo = 1;
+      shakeTime = 0.22;
+      audio.playHit();
+      spawnParticles(center.x, center.y, "#f43f5e", 20, 210);
+      resultAnimations.push({ x: center.x, y: center.y, radius: 10, maxRadius: 85, color: "#f43f5e", life: 0.6, maxLife: 0.6 });
+      showBoundaryFeedback(`MISSED TARGET (${lastAccuracy}% ACC)`, "#f43f5e");
     }
-    closedTerritories.push([...activeBoundary]);
-    if (closedTerritories.length > 6) closedTerritories.shift();
+
     activeBoundary = [];
-    audio.playCollect(combo + 2);
-    showBoundaryFeedback(`TERRITORY CLAIMED +${bonus}`, "#34d399");
     updateHUD();
   }
 
@@ -311,6 +351,10 @@
     particles = [];
     activeBoundary = [];
     closedTerritories = [];
+    resultAnimations = [];
+    lastMeasuredArea = 0;
+    lastAccuracy = null;
+    generateTargetArea();
     boundaryFeedback.timer = 0;
 
     for (let i = 0; i < 4; i++) spawnShard();
@@ -373,6 +417,9 @@
     bestEl.textContent = bestScore;
     comboEl.textContent = `x${combo}`;
     levelEl.textContent = selectedLevel;
+    targetAreaEl.textContent = targetArea;
+    measuredAreaEl.textContent = lastMeasuredArea;
+    accuracyEl.textContent = lastAccuracy === null ? "--%" : `${lastAccuracy}%`;
     const pct = Math.max(0, (player.health / player.maxHealth) * 100);
     healthFill.style.width = `${pct}%`;
     healthFill.style.background =
@@ -538,6 +585,14 @@
       p.vy *= 0.96;
       p.life -= dt;
       if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = resultAnimations.length - 1; i >= 0; i--) {
+      const r = resultAnimations[i];
+      r.life -= dt;
+      const t = 1 - r.life / r.maxLife;
+      r.radius = 10 + t * r.maxRadius;
+      if (r.life <= 0) resultAnimations.splice(i, 1);
     }
   }
 
@@ -795,6 +850,18 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Success / Error Expanding Rings
+      for (const r of resultAnimations) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, r.life / r.maxLife);
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
     }
