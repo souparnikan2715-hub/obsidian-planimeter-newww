@@ -78,9 +78,12 @@
   };
   let selectedLevel = 1;
 
-  // Volcanic Quarry Scenery
+  // Volcanic Quarry Scenery, Fog & Wind
   let quarryCrystals = [];
   let embers = [];
+  let windParticles = [];
+  let fogLayers = [];
+  let windSoundTimer = 0;
 
   function initQuarryScenery() {
     quarryCrystals = Array.from({ length: 14 }, (_, i) => {
@@ -102,6 +105,22 @@
       vx: (Math.random() - 0.5) * 18,
       size: Math.random() * 2.5 + 1,
       alpha: Math.random() * 0.65 + 0.2,
+    }));
+
+    windParticles = Array.from({ length: 28 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: 110 + Math.random() * 140,
+      vy: (Math.random() - 0.5) * 20,
+      len: 24 + Math.random() * 40,
+      alpha: 0.08 + Math.random() * 0.14,
+    }));
+
+    fogLayers = Array.from({ length: 6 }, (_, i) => ({
+      x: Math.random() * width,
+      y: (height / 6) * i + Math.random() * 60,
+      vx: (i % 2 === 0 ? 1 : -1) * (12 + Math.random() * 16),
+      r: Math.max(width, height) * (0.28 + Math.random() * 0.15),
     }));
   }
 
@@ -538,6 +557,26 @@
         e.x = Math.random() * width;
       }
     }
+    for (const w of windParticles) {
+      w.x += w.vx * dt;
+      w.y += w.vy * dt;
+      if (w.x > width + 60) {
+        w.x = -60;
+        w.y = Math.random() * height;
+      }
+    }
+    for (const f of fogLayers) {
+      f.x += f.vx * dt;
+      if (f.x > width + f.r) f.x = -f.r;
+      if (f.x < -f.r) f.x = width + f.r;
+    }
+    if (state === STATE.PLAYING) {
+      windSoundTimer -= dt;
+      if (windSoundTimer <= 0) {
+        windSoundTimer = 6 + Math.random() * 5;
+        audio.playWindGust();
+      }
+    }
   }
 
   function update(dt) {
@@ -773,6 +812,18 @@
       ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Wind streak particles
+    ctx.save();
+    ctx.lineWidth = 1.2;
+    for (const w of windParticles) {
+      ctx.strokeStyle = `rgba(226, 232, 240, ${w.alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(w.x, w.y);
+      ctx.lineTo(w.x - w.len, w.y - w.vy * 0.15);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function draw(timestamp) {
@@ -980,6 +1031,34 @@
         ctx.restore();
       }
       ctx.globalAlpha = 1;
+
+      // Animated Fog Layers (gradually reduces visibility)
+      const fogDensity = Math.min(0.42, 0.08 + elapsed * 0.006);
+      for (const f of fogLayers) {
+        const grad = ctx.createRadialGradient(f.x, f.y, f.r * 0.1, f.x, f.y, f.r);
+        grad.addColorStop(0, `rgba(18, 12, 28, ${fogDensity})`);
+        grad.addColorStop(1, "rgba(18, 12, 28, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Core Lantern Lighting around Tracer
+      const light = ctx.createRadialGradient(
+        planimeter.smoothX,
+        planimeter.smoothY,
+        12,
+        planimeter.smoothX,
+        planimeter.smoothY,
+        170
+      );
+      light.addColorStop(0, "rgba(34, 211, 238, 0.12)");
+      light.addColorStop(1, "rgba(34, 211, 238, 0)");
+      ctx.fillStyle = light;
+      ctx.beginPath();
+      ctx.arc(planimeter.smoothX, planimeter.smoothY, 170, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.restore();

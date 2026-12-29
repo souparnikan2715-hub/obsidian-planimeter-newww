@@ -224,6 +224,27 @@ class SoundEngine {
     const now = this.ctx.currentTime;
     this._playTone(220, now, 0.06, "square", 0.08, this.sfxGain, 700);
   }
+
+  playWindGust() {
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(95, now);
+    osc.frequency.exponentialRampToValueAtTime(60, now + 1.4);
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(260, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.05, now + 0.4);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.musicGain);
+    osc.start(now);
+    osc.stop(now + 1.45);
+  }
 }
 
 window.soundEngine = new SoundEngine();
