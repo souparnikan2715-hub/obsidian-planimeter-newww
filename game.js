@@ -161,6 +161,7 @@
   const STATE = { MENU: 0, PLAYING: 1, PAUSED: 2, GAMEOVER: 3 };
   let state = STATE.MENU;
   let score = 0;
+  let displayedScore = 0;
   let bestScore = Number(localStorage.getItem("obsidian_best_v1") || 0);
   let combo = 1;
   let comboTimer = 0;
@@ -471,6 +472,7 @@
   function resetGame() {
     const cfg = LEVELS[selectedLevel];
     score = 0;
+    displayedScore = 0;
     combo = 1;
     comboTimer = 0;
     elapsed = 0;
@@ -571,7 +573,7 @@
   }
 
   function updateHUD() {
-    scoreEl.textContent = score;
+    scoreEl.textContent = Math.round(displayedScore);
     bestEl.textContent = bestScore;
     comboEl.textContent = `x${combo}`;
     levelEl.textContent = selectedLevel;
@@ -628,6 +630,10 @@
   function update(dt) {
     const cfg = LEVELS[selectedLevel];
     elapsed += dt;
+    if (displayedScore < score) {
+      displayedScore = Math.min(score, displayedScore + Math.max(1, (score - displayedScore) * 10 * dt));
+      scoreEl.textContent = Math.round(displayedScore);
+    }
     levelTimer = Math.max(0, levelTimer - dt);
     const ceilSec = Math.ceil(levelTimer);
     timerEl.textContent = `${ceilSec}s`;
