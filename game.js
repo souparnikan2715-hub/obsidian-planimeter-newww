@@ -85,6 +85,7 @@
   let windParticles = [];
   let fogLayers = [];
   let restrictedZones = [];
+  let movingGlassObstacles = [];
   let windSoundTimer = 0;
 
   function initQuarryScenery() {
@@ -128,6 +129,11 @@
     restrictedZones = [
       { x: width * 0.28, y: height * 0.34, r: 46, phase: 0 },
       { x: width * 0.72, y: height * 0.66, r: 48, phase: 1.5 },
+    ];
+
+    movingGlassObstacles = [
+      { baseX: width * 0.25, baseY: height * 0.5, ampX: 90, ampY: 120, freq: 1.1, phase: 0, r: 20, x: width * 0.25, y: height * 0.5, rot: 0 },
+      { baseX: width * 0.75, baseY: height * 0.5, ampX: 90, ampY: 120, freq: 1.3, phase: 2.1, r: 20, x: width * 0.75, y: height * 0.5, rot: 0 },
     ];
   }
 
@@ -775,6 +781,33 @@
       }
     }
 
+    // Moving Glass Obstacles (Smooth Patrol Paths & Collision)
+    for (const mg of movingGlassObstacles) {
+      mg.phase += dt * mg.freq;
+      mg.x = mg.baseX + Math.sin(mg.phase) * mg.ampX;
+      mg.y = mg.baseY + Math.cos(mg.phase * 0.8) * mg.ampY;
+      mg.rot += dt * 1.8;
+
+      if (
+        player.invulnTimer <= 0 &&
+        Math.hypot(player.x - mg.x, player.y - mg.y) < player.radius + mg.r - 2
+      ) {
+        player.health -= 20;
+        player.invulnTimer = 0.85;
+        shakeTime = 0.25;
+        combo = 1;
+        audio.playGlassShatter();
+        spawnParticles(player.x, player.y, "#e2e8f0", 18, 250);
+        spawnParticles(mg.x, mg.y, "#38bdf8", 12, 200);
+        showBoundaryFeedback("GLASS OBSTACLE IMPACT!", "#f43f5e");
+        updateHUD();
+        if (player.health <= 0) {
+          endGame();
+          return;
+        }
+      }
+    }
+
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;
@@ -985,6 +1018,27 @@
         ctx.textAlign = "center";
         ctx.fillStyle = boundaryFeedback.color;
         ctx.fillText(boundaryFeedback.text, width / 2, 92);
+        ctx.restore();
+      }
+
+      // Moving Glass Obstacles
+      for (const mg of movingGlassObstacles) {
+        ctx.save();
+        ctx.translate(mg.x, mg.y);
+        ctx.rotate(mg.rot);
+        ctx.fillStyle = "rgba(226, 232, 240, 0.25)";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(0, -mg.r);
+        ctx.lineTo(mg.r * 0.8, 0);
+        ctx.lineTo(0, mg.r);
+        ctx.lineTo(-mg.r * 0.8, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
       }
 
