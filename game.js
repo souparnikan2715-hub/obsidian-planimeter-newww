@@ -478,6 +478,10 @@
 
     player.x = width / 2;
     player.y = height / 2;
+    planimeter.smoothX = player.x;
+    planimeter.smoothY = player.y;
+    player.wheelAngle = 0;
+    player.lastTickAngle = 0;
     player.vx = 0;
     player.vy = 0;
     player.health = player.maxHealth;
@@ -1079,6 +1083,16 @@
           ctx.beginPath();
           ctx.arc(activeBoundary[i].x, activeBoundary[i].y, i === 0 ? 6 : 4, 0, Math.PI * 2);
           ctx.fill();
+        }
+        if (
+          activeBoundary.length >= 3 &&
+          Math.hypot(hoverSnap.x - activeBoundary[0].x, hoverSnap.y - activeBoundary[0].y) < GRID_SIZE * 0.65
+        ) {
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(activeBoundary[0].x, activeBoundary[0].y, 12, 0, Math.PI * 2);
+          ctx.stroke();
         }
         ctx.restore();
       }
