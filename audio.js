@@ -1,6 +1,6 @@
 /**
  * Procedural Web Audio API Engine for Obsidian Planimeter.
- * Generates background synthwave/ambient music and game sound effects
+ * Generates ambient volcanic quarry music and game sound effects
  * with independent Master, Music, and SFX gain nodes.
  */
 class SoundEngine {
@@ -100,29 +100,31 @@ class SoundEngine {
     if (this.isMusicPlaying) return;
     this.isMusicPlaying = true;
 
-    // D minor pentatonic / Dorian synthwave sequence (Hz)
-    const bassNotes = [73.42, 73.42, 87.31, 98.0, 65.41, 65.41, 82.41, 98.0];
-    const arpNotes = [293.66, 349.23, 440.0, 523.25, 587.33, 440.0, 349.23, 392.0];
-    const stepMs = 185;
+    // Deep volcanic ambient + crystalline chime sequence (D minor / Phrygian)
+    const bassNotes = [73.42, 73.42, 77.78, 65.41, 73.42, 87.31, 82.41, 65.41];
+    const crystalNotes = [440.0, 523.25, 587.33, 659.25, 523.25, 440.0, 392.0, 349.23];
+    const stepMs = 240;
 
     const tick = () => {
       if (!this.isMusicPlaying || !this.ctx) return;
       const now = this.ctx.currentTime;
       const step = this.stepIndex % 16;
 
-      // Bass on even steps
-      if (step % 2 === 0) {
-        const bassFreq = bassNotes[(step / 2) % bassNotes.length];
-        this._playTone(bassFreq, now, 0.24, "sawtooth", 0.16, this.musicGain, 320);
+      // Deep resonant cavern bass
+      if (step % 4 === 0) {
+        const bassFreq = bassNotes[(step / 4) % bassNotes.length];
+        this._playTone(bassFreq, now, 0.85, "sawtooth", 0.14, this.musicGain, 240);
       }
 
-      // Arpeggio on every step
-      const arpFreq = arpNotes[step % arpNotes.length];
-      this._playTone(arpFreq, now, 0.14, "triangle", 0.09, this.musicGain, 1400);
+      // Crystalline shimmer
+      if (step % 2 === 0) {
+        const chimeFreq = crystalNotes[(step / 2) % crystalNotes.length];
+        this._playTone(chimeFreq, now, 0.35, "sine", 0.06, this.musicGain, 2200);
+      }
 
-      // Soft pad every 8 steps
+      // Warm volcanic drone pad every 8 steps
       if (step % 8 === 0) {
-        this._playTone(146.83, now, 1.2, "sine", 0.08, this.musicGain, 800);
+        this._playTone(146.83, now, 1.8, "triangle", 0.07, this.musicGain, 520);
       }
 
       this.stepIndex++;
@@ -152,7 +154,7 @@ class SoundEngine {
     filter.frequency.setValueAtTime(filterFreq, startTime);
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(filter);

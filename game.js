@@ -1,5 +1,5 @@
 /**
- * Obsidian Planimeter — Smooth 60fps Canvas 2D Arcade Game
+ * Obsidian Planimeter — Glowing Volcanic Quarry & Fantasy Menu
  */
 (() => {
   const canvas = document.getElementById("gameCanvas");
@@ -7,15 +7,22 @@
   const audio = window.soundEngine;
 
   // HUD & UI Elements
+  const hud = document.getElementById("hud");
   const scoreEl = document.getElementById("scoreValue");
   const bestEl = document.getElementById("bestValue");
   const comboEl = document.getElementById("comboValue");
+  const levelEl = document.getElementById("levelValue");
   const healthFill = document.getElementById("healthFill");
 
   const overlay = document.getElementById("overlay");
   const startModal = document.getElementById("startModal");
+  const levelsModal = document.getElementById("levelsModal");
+  const instructionsModal = document.getElementById("instructionsModal");
+  const settingsModal = document.getElementById("settingsModal");
+  const creditsModal = document.getElementById("creditsModal");
   const pauseModal = document.getElementById("pauseModal");
   const gameOverModal = document.getElementById("gameOverModal");
+
   const finalScoreEl = document.getElementById("finalScore");
   const finalBestEl = document.getElementById("finalBest");
 
@@ -23,6 +30,7 @@
   const audioToggleBtn = document.getElementById("audioToggleBtn");
   const closeAudioBtn = document.getElementById("closeAudioBtn");
   const muteAllBtn = document.getElementById("muteAllBtn");
+  const menuMuteBtn = document.getElementById("menuMuteBtn");
 
   const masterSlider = document.getElementById("masterVol");
   const musicSlider = document.getElementById("musicVol");
@@ -31,10 +39,52 @@
   const musicPct = document.getElementById("musicVolPct");
   const sfxPct = document.getElementById("sfxVolPct");
 
+  const menuMasterSlider = document.getElementById("menuMasterVol");
+  const menuMusicSlider = document.getElementById("menuMusicVol");
+  const menuSfxSlider = document.getElementById("menuSfxVol");
+  const menuMasterPct = document.getElementById("menuMasterPct");
+  const menuMusicPct = document.getElementById("menuMusicPct");
+  const menuSfxPct = document.getElementById("menuSfxPct");
+
   // Responsive HiDPI Canvas Sizing
   let width = window.innerWidth;
   let height = window.innerHeight;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // Level Configurations
+  const LEVELS = {
+    1: { name: "Ember Quarry", hazardBase: 3, hazardMax: 10, speedMult: 1.0 },
+    2: { name: "Crystal Cavern", hazardBase: 5, hazardMax: 14, speedMult: 1.25 },
+    3: { name: "Obsidian Core", hazardBase: 7, hazardMax: 18, speedMult: 1.5 },
+  };
+  let selectedLevel = 1;
+
+  // Volcanic Quarry Scenery
+  let quarryCrystals = [];
+  let embers = [];
+
+  function initQuarryScenery() {
+    quarryCrystals = Array.from({ length: 14 }, (_, i) => {
+      const onLeft = i % 2 === 0;
+      return {
+        x: onLeft ? Math.random() * 70 : width - Math.random() * 70,
+        y: (height / 14) * i + Math.random() * 40,
+        size: 16 + Math.random() * 24,
+        angle: onLeft ? 0.3 + Math.random() * 0.5 : -0.3 - Math.random() * 0.5,
+        color: i % 3 === 0 ? "#a855f7" : i % 3 === 1 ? "#22d3ee" : "#fbbf24",
+        phase: Math.random() * Math.PI * 2,
+      };
+    });
+
+    embers = Array.from({ length: 55 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vy: 18 + Math.random() * 38,
+      vx: (Math.random() - 0.5) * 18,
+      size: Math.random() * 2.5 + 1,
+      alpha: Math.random() * 0.65 + 0.2,
+    }));
+  }
 
   function resizeCanvas() {
     width = window.innerWidth;
@@ -45,6 +95,7 @@
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initQuarryScenery();
   }
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
@@ -78,16 +129,9 @@
     trail: [],
   };
 
-  // Entities
   let shards = [];
   let hazards = [];
   let particles = [];
-  let stars = Array.from({ length: 70 }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    r: Math.random() * 1.6 + 0.4,
-    alpha: Math.random() * 0.6 + 0.2,
-  }));
 
   // Input
   const keys = new Set();
@@ -131,6 +175,7 @@
   }
 
   function resetGame() {
+    const cfg = LEVELS[selectedLevel];
     score = 0;
     combo = 1;
     comboTimer = 0;
@@ -152,12 +197,12 @@
     particles = [];
 
     for (let i = 0; i < 4; i++) spawnShard();
-    for (let i = 0; i < 3; i++) spawnHazard();
+    for (let i = 0; i < cfg.hazardBase; i++) spawnHazard();
     updateHUD();
   }
 
   function spawnShard() {
-    const pad = 48;
+    const pad = 64;
     shards.push({
       x: pad + Math.random() * Math.max(40, width - pad * 2),
       y: pad + Math.random() * Math.max(40, height - pad * 2),
@@ -167,6 +212,7 @@
   }
 
   function spawnHazard() {
+    const cfg = LEVELS[selectedLevel];
     const edge = Math.floor(Math.random() * 4);
     let x, y;
     if (edge === 0) { x = Math.random() * width; y = -24; }
@@ -175,7 +221,7 @@
     else { x = -24; y = Math.random() * height; }
 
     const angle = Math.atan2(player.y - y, player.x - x) + (Math.random() - 0.5) * 0.6;
-    const speed = 135 + Math.min(elapsed * 2.5, 190) + Math.random() * 60;
+    const speed = (135 + Math.min(elapsed * 2.5, 190) + Math.random() * 60) * cfg.speedMult;
 
     hazards.push({
       x,
@@ -209,15 +255,31 @@
     scoreEl.textContent = score;
     bestEl.textContent = bestScore;
     comboEl.textContent = `x${combo}`;
+    levelEl.textContent = selectedLevel;
     const pct = Math.max(0, (player.health / player.maxHealth) * 100);
     healthFill.style.width = `${pct}%`;
     healthFill.style.background =
       pct > 40
-        ? "linear-gradient(90deg, #22d3ee, #a855f7)"
+        ? "linear-gradient(90deg, #ff6b2b, #fbbf24)"
         : "linear-gradient(90deg, #f43f5e, #fb923c)";
   }
 
+  function updateQuarryAmbience(dt) {
+    for (const c of quarryCrystals) {
+      c.phase += dt * 1.8;
+    }
+    for (const e of embers) {
+      e.y -= e.vy * dt;
+      e.x += e.vx * dt;
+      if (e.y < -10) {
+        e.y = height + 10;
+        e.x = Math.random() * width;
+      }
+    }
+  }
+
   function update(dt) {
+    const cfg = LEVELS[selectedLevel];
     elapsed += dt;
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
@@ -232,7 +294,6 @@
       }
     }
 
-    // Movement input
     let dx = 0;
     let dy = 0;
     if (keys.has("w") || keys.has("arrowup")) dy -= 1;
@@ -264,7 +325,6 @@
     if (player.trail.length > 14) player.trail.shift();
     for (const t of player.trail) t.alpha *= 0.88;
 
-    // Shards
     for (let i = shards.length - 1; i >= 0; i--) {
       const s = shards[i];
       s.pulse += dt * 4;
@@ -284,8 +344,7 @@
       }
     }
 
-    // Hazards
-    const targetHazards = Math.min(14, 3 + Math.floor(elapsed / 8));
+    const targetHazards = Math.min(cfg.hazardMax, cfg.hazardBase + Math.floor(elapsed / 8));
     if (hazards.length < targetHazards && Math.random() < dt * 1.4) {
       spawnHazard();
     }
@@ -321,7 +380,6 @@
       }
     }
 
-    // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;
@@ -333,19 +391,27 @@
     }
   }
 
-  function draw() {
-    ctx.save();
-    ctx.clearRect(0, 0, width, height);
+  function drawQuarryBackground(timeSec) {
+    // Volcanic magma underglow
+    const lavaGlow = ctx.createRadialGradient(
+      width * 0.5,
+      height * 1.05,
+      20,
+      width * 0.5,
+      height * 0.85,
+      Math.max(width, height) * 0.75
+    );
+    const pulse = 0.16 + Math.sin(timeSec * 1.4) * 0.04;
+    lavaGlow.addColorStop(0, `rgba(255, 90, 31, ${pulse})`);
+    lavaGlow.addColorStop(0.5, "rgba(130, 24, 48, 0.08)");
+    lavaGlow.addColorStop(1, "rgba(7, 5, 10, 0)");
+    ctx.fillStyle = lavaGlow;
+    ctx.fillRect(0, 0, width, height);
 
-    if (shakeTime > 0) {
-      const mag = shakeTime * 22;
-      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
-    }
-
-    // Subtle grid
-    ctx.strokeStyle = "rgba(130, 170, 255, 0.05)";
+    // Subtle basalt quarry grid
+    ctx.strokeStyle = "rgba(255, 145, 77, 0.045)";
     ctx.lineWidth = 1;
-    const grid = 48;
+    const grid = 52;
     for (let x = 0; x < width; x += grid) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -359,89 +425,124 @@
       ctx.stroke();
     }
 
-    // Stars
-    for (const st of stars) {
-      ctx.fillStyle = `rgba(226, 232, 240, ${st.alpha})`;
-      ctx.beginPath();
-      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Shards
-    for (const s of shards) {
-      const r = s.radius + Math.sin(s.pulse) * 2;
+    // Glowing quarry crystals along the cavern walls
+    for (const c of quarryCrystals) {
+      const glow = 0.55 + Math.sin(c.phase) * 0.25;
       ctx.save();
-      ctx.translate(s.x, s.y);
-      ctx.rotate(s.pulse * 0.4);
-      ctx.fillStyle = "#fbbf24";
-      ctx.shadowColor = "#fbbf24";
-      ctx.shadowBlur = 16;
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.angle);
+      ctx.globalAlpha = glow;
+      ctx.fillStyle = c.color;
+      ctx.shadowColor = c.color;
+      ctx.shadowBlur = 18;
       ctx.beginPath();
-      ctx.moveTo(0, -r);
-      ctx.lineTo(r, 0);
-      ctx.lineTo(0, r);
-      ctx.lineTo(-r, 0);
+      ctx.moveTo(0, -c.size);
+      ctx.lineTo(c.size * 0.42, 0);
+      ctx.lineTo(0, c.size * 0.7);
+      ctx.lineTo(-c.size * 0.42, 0);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
     }
 
-    // Hazards
-    for (const h of hazards) {
-      ctx.save();
-      ctx.translate(h.x, h.y);
-      ctx.rotate(h.rot);
-      ctx.fillStyle = "#f43f5e";
-      ctx.shadowColor = "#f43f5e";
-      ctx.shadowBlur = 14;
+    // Rising volcanic embers
+    for (const e of embers) {
+      ctx.fillStyle = `rgba(255, 145, 77, ${e.alpha})`;
       ctx.beginPath();
-      for (let i = 0; i < 3; i++) {
-        const a = (i * Math.PI * 2) / 3;
-        const px = Math.cos(a) * h.radius;
-        const py = Math.sin(a) * h.radius;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function draw(timestamp) {
+    ctx.save();
+    ctx.clearRect(0, 0, width, height);
+
+    if (shakeTime > 0) {
+      const mag = shakeTime * 22;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    drawQuarryBackground(timestamp / 1000);
+
+    if (state !== STATE.MENU) {
+      // Shards
+      for (const s of shards) {
+        const r = s.radius + Math.sin(s.pulse) * 2;
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.pulse * 0.4);
+        ctx.fillStyle = "#fbbf24";
+        ctx.shadowColor = "#fbbf24";
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+
+      // Hazards
+      for (const h of hazards) {
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.rot);
+        ctx.fillStyle = "#f43f5e";
+        ctx.shadowColor = "#f43f5e";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI * 2) / 3;
+          const px = Math.cos(a) * h.radius;
+          const py = Math.sin(a) * h.radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Player trail
+      for (let i = 0; i < player.trail.length; i++) {
+        const t = player.trail[i];
+        ctx.fillStyle = `rgba(34, 211, 238, ${t.alpha * 0.35})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, player.radius * (i / player.trail.length) * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Player
+      if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 16) % 2 === 0) {
+        ctx.save();
+        ctx.fillStyle = "#22d3ee";
+        ctx.shadowColor = "#22d3ee";
+        ctx.shadowBlur = 22;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Particles
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
 
-    // Player trail
-    for (let i = 0; i < player.trail.length; i++) {
-      const t = player.trail[i];
-      ctx.fillStyle = `rgba(34, 211, 238, ${t.alpha * 0.35})`;
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, player.radius * (i / player.trail.length) * 0.85, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Player
-    if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 16) % 2 === 0) {
-      ctx.save();
-      ctx.fillStyle = "#22d3ee";
-      ctx.shadowColor = "#22d3ee";
-      ctx.shadowBlur = 20;
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, player.radius * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Particles
-    for (const p of particles) {
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
     ctx.restore();
   }
 
@@ -449,11 +550,28 @@
     const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
     lastTime = timestamp;
 
+    updateQuarryAmbience(dt);
     if (state === STATE.PLAYING) {
       update(dt);
     }
-    draw();
+    draw(timestamp);
     requestAnimationFrame(loop);
+  }
+
+  // Modal Navigation Helpers
+  const allModals = [
+    startModal,
+    levelsModal,
+    instructionsModal,
+    settingsModal,
+    creditsModal,
+    pauseModal,
+    gameOverModal,
+  ];
+
+  function showModal(modal) {
+    allModals.forEach((m) => m.classList.add("hidden"));
+    if (modal) modal.classList.remove("hidden");
   }
 
   function startGame() {
@@ -462,9 +580,17 @@
     resetGame();
     state = STATE.PLAYING;
     overlay.classList.add("hidden");
-    startModal.classList.add("hidden");
-    pauseModal.classList.add("hidden");
-    gameOverModal.classList.add("hidden");
+    hud.classList.remove("hidden");
+    showModal(null);
+  }
+
+  function returnToMenu() {
+    audio.playClick();
+    state = STATE.MENU;
+    hud.classList.add("hidden");
+    audioPanel.classList.add("hidden");
+    overlay.classList.remove("hidden");
+    showModal(startModal);
   }
 
   function togglePause() {
@@ -472,12 +598,12 @@
       state = STATE.PAUSED;
       audio.playClick();
       overlay.classList.remove("hidden");
-      pauseModal.classList.remove("hidden");
+      showModal(pauseModal);
     } else if (state === STATE.PAUSED) {
       state = STATE.PLAYING;
       audio.playClick();
       overlay.classList.add("hidden");
-      pauseModal.classList.add("hidden");
+      showModal(null);
     }
   }
 
@@ -488,16 +614,57 @@
     finalScoreEl.textContent = score;
     finalBestEl.textContent = bestScore;
     overlay.classList.remove("hidden");
-    gameOverModal.classList.remove("hidden");
+    showModal(gameOverModal);
   }
 
-  // UI Bindings
+  // Menu & Modal Bindings
   document.getElementById("startBtn").addEventListener("click", startGame);
+  document.getElementById("playSelectedLevelBtn").addEventListener("click", startGame);
   document.getElementById("restartBtn").addEventListener("click", startGame);
   document.getElementById("restartFromPauseBtn").addEventListener("click", startGame);
   document.getElementById("resumeBtn").addEventListener("click", togglePause);
   document.getElementById("pauseBtn").addEventListener("click", togglePause);
+  document.getElementById("quitToMenuBtn").addEventListener("click", returnToMenu);
+  document.getElementById("gameOverMenuBtn").addEventListener("click", returnToMenu);
 
+  document.getElementById("levelsBtn").addEventListener("click", () => {
+    audio.playClick();
+    audio.startMusic();
+    showModal(levelsModal);
+  });
+  document.getElementById("instructionsBtn").addEventListener("click", () => {
+    audio.playClick();
+    audio.startMusic();
+    showModal(instructionsModal);
+  });
+  document.getElementById("settingsBtn").addEventListener("click", () => {
+    audio.playClick();
+    audio.startMusic();
+    showModal(settingsModal);
+  });
+  document.getElementById("creditsBtn").addEventListener("click", () => {
+    audio.playClick();
+    audio.startMusic();
+    showModal(creditsModal);
+  });
+
+  document.querySelectorAll("[data-back]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.playClick();
+      showModal(document.getElementById(btn.dataset.back));
+    });
+  });
+
+  document.querySelectorAll(".level-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      audio.playClick();
+      selectedLevel = Number(card.dataset.level);
+      document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+    });
+  });
+
+  // Audio Controls Sync
   audioToggleBtn.addEventListener("click", () => {
     audio.playClick();
     audioPanel.classList.toggle("hidden");
@@ -508,32 +675,50 @@
   });
 
   function syncAudioUI() {
-    masterSlider.value = Math.round(audio.volumes.master * 100);
-    musicSlider.value = Math.round(audio.volumes.music * 100);
-    sfxSlider.value = Math.round(audio.volumes.sfx * 100);
-    masterPct.textContent = `${masterSlider.value}%`;
-    musicPct.textContent = `${musicSlider.value}%`;
-    sfxPct.textContent = `${sfxSlider.value}%`;
-    muteAllBtn.textContent = audio.muted ? "Unmute All" : "Mute All";
+    const m = Math.round(audio.volumes.master * 100);
+    const mu = Math.round(audio.volumes.music * 100);
+    const s = Math.round(audio.volumes.sfx * 100);
+
+    masterSlider.value = m;
+    musicSlider.value = mu;
+    sfxSlider.value = s;
+    masterPct.textContent = `${m}%`;
+    musicPct.textContent = `${mu}%`;
+    sfxPct.textContent = `${s}%`;
+
+    menuMasterSlider.value = m;
+    menuMusicSlider.value = mu;
+    menuSfxSlider.value = s;
+    menuMasterPct.textContent = `${m}%`;
+    menuMusicPct.textContent = `${mu}%`;
+    menuSfxPct.textContent = `${s}%`;
+
+    const muteLabel = audio.muted ? "Unmute All" : "Mute All";
+    muteAllBtn.textContent = muteLabel;
+    menuMuteBtn.textContent = muteLabel;
     audioToggleBtn.classList.toggle("muted", audio.muted);
   }
   syncAudioUI();
 
-  masterSlider.addEventListener("input", (e) => {
-    audio.setVolume("master", Number(e.target.value) / 100);
-    syncAudioUI();
+  [
+    [masterSlider, "master"],
+    [musicSlider, "music"],
+    [sfxSlider, "sfx"],
+    [menuMasterSlider, "master"],
+    [menuMusicSlider, "music"],
+    [menuSfxSlider, "sfx"],
+  ].forEach(([slider, channel]) => {
+    slider.addEventListener("input", (e) => {
+      audio.setVolume(channel, Number(e.target.value) / 100);
+      syncAudioUI();
+    });
   });
-  musicSlider.addEventListener("input", (e) => {
-    audio.setVolume("music", Number(e.target.value) / 100);
-    syncAudioUI();
-  });
-  sfxSlider.addEventListener("input", (e) => {
-    audio.setVolume("sfx", Number(e.target.value) / 100);
-    syncAudioUI();
-  });
-  muteAllBtn.addEventListener("click", () => {
-    audio.toggleMute();
-    syncAudioUI();
+
+  [muteAllBtn, menuMuteBtn].forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.toggleMute();
+      syncAudioUI();
+    });
   });
 
   requestAnimationFrame(loop);

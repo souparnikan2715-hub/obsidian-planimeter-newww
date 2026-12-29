@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Obsidian Planimeter — Canvas 2D Arcade</title>
+  <title>Obsidian Planimeter — Volcanic Quarry</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="app">
     <canvas id="gameCanvas" aria-label="Obsidian Planimeter Game Canvas"></canvas>
 
-    <!-- Top HUD -->
-    <header class="hud" id="hud">
+    <!-- Top HUD (visible during gameplay) -->
+    <header class="hud hidden" id="hud">
       <div class="hud-group">
         <div class="stat-card">
           <span class="stat-label">SCORE</span>
@@ -25,6 +25,10 @@
           <span class="stat-label">COMBO</span>
           <span class="stat-value" id="comboValue">x1</span>
         </div>
+        <div class="stat-card">
+          <span class="stat-label">QUARRY</span>
+          <span class="stat-value" id="levelValue">1</span>
+        </div>
       </div>
 
       <div class="hud-group hud-right">
@@ -34,7 +38,7 @@
             <div class="health-fill" id="healthFill"></div>
           </div>
         </div>
-        <button class="icon-btn" id="audioToggleBtn" title="Toggle Audio Settings" aria-label="Audio Settings">
+        <button class="icon-btn" id="audioToggleBtn" title="Audio Settings" aria-label="Audio Settings">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -76,33 +80,122 @@
       </div>
     </aside>
 
-    <!-- Start / Pause / Game Over Overlay -->
+    <!-- Fantasy Menu & Modals Overlay -->
     <main class="overlay" id="overlay">
-      <div class="modal" id="startModal">
-        <div class="badge">CANVAS 2D • WEB AUDIO</div>
-        <h1>OBSIDIAN PLANIMETER</h1>
+      <!-- Animated Fantasy Main Menu -->
+      <div class="modal fantasy-menu" id="startModal">
+        <div class="rune-ring" aria-hidden="true"></div>
+        <div class="badge">VOLCANIC QUARRY • EDITION</div>
+        <h1 class="fantasy-title">OBSIDIAN PLANIMETER</h1>
         <p class="subtitle">
-          Pilot the survey core. Collect luminous <strong>Data Shards</strong> to build your combo,
-          and evade incoming <strong>Obsidian Spikes</strong>.
+          Descend into the glowing volcanic quarry. Harvest resonant crystals and survive the magma tempest.
         </p>
-        <div class="controls-hint">
-          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
-          <span><kbd>Space</kbd> Dash</span>
-          <span><kbd>P</kbd> Pause</span>
-          <span>Touch / Drag Supported</span>
-        </div>
-        <button class="btn btn-primary" id="startBtn">LAUNCH CORE</button>
+        <nav class="menu-nav" aria-label="Main Menu">
+          <button class="btn btn-primary menu-btn" id="startBtn">PLAY</button>
+          <button class="btn btn-fantasy menu-btn" id="levelsBtn">LEVELS</button>
+          <button class="btn btn-fantasy menu-btn" id="instructionsBtn">INSTRUCTIONS</button>
+          <button class="btn btn-fantasy menu-btn" id="settingsBtn">SETTINGS</button>
+          <button class="btn btn-fantasy menu-btn" id="creditsBtn">CREDITS</button>
+        </nav>
       </div>
 
+      <!-- Levels Modal -->
+      <div class="modal hidden" id="levelsModal">
+        <div class="badge">SELECT DEPTH</div>
+        <h2>VOLCANIC LEVELS</h2>
+        <div class="level-list" id="levelList">
+          <button class="level-card active" data-level="1">
+            <div class="level-info">
+              <strong>1. Ember Quarry</strong>
+              <span>Gentle magma currents &amp; abundant crystals</span>
+            </div>
+            <span class="level-tag">NORMAL</span>
+          </button>
+          <button class="level-card" data-level="2">
+            <div class="level-info">
+              <strong>2. Crystal Cavern</strong>
+              <span>Faster obsidian shards &amp; richer combos</span>
+            </div>
+            <span class="level-tag">HARD</span>
+          </button>
+          <button class="level-card" data-level="3">
+            <div class="level-info">
+              <strong>3. Obsidian Core</strong>
+              <span>Relentless volcanic storm &amp; high-speed spikes</span>
+            </div>
+            <span class="level-tag">INFERNO</span>
+          </button>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="playSelectedLevelBtn">ENTER QUARRY</button>
+          <button class="btn btn-secondary" data-back="startModal">BACK</button>
+        </div>
+      </div>
+
+      <!-- Instructions Modal -->
+      <div class="modal hidden" id="instructionsModal">
+        <div class="badge">SURVEY MANUAL</div>
+        <h2>INSTRUCTIONS</h2>
+        <div class="instructions-body">
+          <p><strong>Move:</strong> Use <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd>, or drag anywhere on touch/mouse.</p>
+          <p><strong>Dash:</strong> Press <kbd>Space</kbd> for a brief invulnerable burst through hazards.</p>
+          <p><strong>Crystals:</strong> Collect glowing amber shards to raise your combo multiplier (up to x12).</p>
+          <p><strong>Hazards:</strong> Avoid crimson obsidian spikes. Losing all Integrity fractures your core.</p>
+        </div>
+        <button class="btn btn-secondary" data-back="startModal">BACK TO MENU</button>
+      </div>
+
+      <!-- Settings Modal -->
+      <div class="modal hidden" id="settingsModal">
+        <div class="badge">SYSTEM CONFIG</div>
+        <h2>SETTINGS</h2>
+        <div class="settings-box">
+          <div class="control-row">
+            <label for="menuMasterVol">Master</label>
+            <input type="range" id="menuMasterVol" min="0" max="100" value="75" />
+            <span class="vol-pct" id="menuMasterPct">75%</span>
+          </div>
+          <div class="control-row">
+            <label for="menuMusicVol">Music</label>
+            <input type="range" id="menuMusicVol" min="0" max="100" value="55" />
+            <span class="vol-pct" id="menuMusicPct">55%</span>
+          </div>
+          <div class="control-row">
+            <label for="menuSfxVol">SFX</label>
+            <input type="range" id="menuSfxVol" min="0" max="100" value="80" />
+            <span class="vol-pct" id="menuSfxPct">80%</span>
+          </div>
+          <div class="settings-toggles">
+            <button class="btn btn-secondary btn-sm" id="menuMuteBtn">Mute All</button>
+          </div>
+        </div>
+        <button class="btn btn-secondary" data-back="startModal">BACK TO MENU</button>
+      </div>
+
+      <!-- Credits Modal -->
+      <div class="modal hidden" id="creditsModal">
+        <div class="badge">ARCHIVE</div>
+        <h2>CREDITS</h2>
+        <div class="credits-body">
+          <p><strong>Obsidian Planimeter</strong></p>
+          <p>Designed &amp; Built with HTML5 Canvas 2D, CSS3 &amp; Procedural Web Audio API.</p>
+          <p class="muted-note">Zero external assets — all crystals, magma lighting, and ambient synth music are synthesized in real time.</p>
+        </div>
+        <button class="btn btn-secondary" data-back="startModal">BACK TO MENU</button>
+      </div>
+
+      <!-- Pause Modal -->
       <div class="modal hidden" id="pauseModal">
         <h2>SYSTEM PAUSED</h2>
         <p class="subtitle">Take a breather or adjust your audio mix.</p>
         <div class="modal-actions">
           <button class="btn btn-primary" id="resumeBtn">RESUME</button>
           <button class="btn btn-secondary" id="restartFromPauseBtn">RESTART</button>
+          <button class="btn btn-secondary" id="quitToMenuBtn">MENU</button>
         </div>
       </div>
 
+      <!-- Game Over Modal -->
       <div class="modal hidden" id="gameOverModal">
         <div class="badge badge-danger">CORE FRACTURED</div>
         <h2>GAME OVER</h2>
@@ -116,7 +209,10 @@
             <strong id="finalBest">0</strong>
           </div>
         </div>
-        <button class="btn btn-primary" id="restartBtn">PLAY AGAIN</button>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="restartBtn">PLAY AGAIN</button>
+          <button class="btn btn-secondary" id="gameOverMenuBtn">MENU</button>
+        </div>
       </div>
     </main>
   </div>
