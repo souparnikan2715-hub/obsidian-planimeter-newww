@@ -245,6 +245,14 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 1.45);
   }
+
+  playGlassShatter() {
+    this.init();
+    const now = this.ctx.currentTime;
+    [1850, 2400, 3100, 1420, 2750].forEach((freq, i) => {
+      this._playTone(freq, now + i * 0.025, 0.09, "sine", 0.14, this.sfxGain, 4500);
+    });
+  }
 }
 
 window.soundEngine = new SoundEngine();

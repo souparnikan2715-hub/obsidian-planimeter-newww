@@ -84,6 +84,7 @@
   let embers = [];
   let windParticles = [];
   let fogLayers = [];
+  let restrictedZones = [];
   let windSoundTimer = 0;
 
   function initQuarryScenery() {
@@ -123,6 +124,11 @@
       vx: (i % 2 === 0 ? 1 : -1) * (12 + Math.random() * 16),
       r: Math.max(width, height) * (0.28 + Math.random() * 0.15),
     }));
+
+    restrictedZones = [
+      { x: width * 0.28, y: height * 0.34, r: 46, phase: 0 },
+      { x: width * 0.72, y: height * 0.66, r: 48, phase: 1.5 },
+    ];
   }
 
   function resizeCanvas() {
@@ -284,6 +290,14 @@
   function addBoundaryVertex(vx, vy) {
     const sx = snapToGrid(vx);
     const sy = snapToGrid(vy);
+    for (const rz of restrictedZones) {
+      if (Math.hypot(sx - rz.x, sy - rz.y) < rz.r) {
+        audio.playGlassShatter();
+        spawnParticles(sx, sy, "#f43f5e", 16, 220);
+        showBoundaryFeedback("RESTRICTED ZONE! SHATTERED", "#f43f5e");
+        return;
+      }
+    }
     if (activeBoundary.length >= 3) {
       const start = activeBoundary[0];
       if (Math.hypot(sx - start.x, sy - start.y) < GRID_SIZE * 0.6) {
@@ -738,6 +752,29 @@
       }
     }
 
+    // Restricted Zones (Broken Glass / Dangerous Boundaries)
+    for (const rz of restrictedZones) {
+      rz.phase += dt * 3;
+      if (
+        player.invulnTimer <= 0 &&
+        Math.hypot(player.x - rz.x, player.y - rz.y) < rz.r + player.radius - 4
+      ) {
+        player.health -= 15;
+        player.invulnTimer = 0.9;
+        shakeTime = 0.25;
+        combo = 1;
+        audio.playGlassShatter();
+        spawnParticles(player.x, player.y, "#e2e8f0", 20, 260);
+        spawnParticles(player.x, player.y, "#f43f5e", 12, 200);
+        showBoundaryFeedback("SHATTERED IN RESTRICTED ZONE!", "#f43f5e");
+        updateHUD();
+        if (player.health <= 0) {
+          endGame();
+          return;
+        }
+      }
+    }
+
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;
@@ -774,21 +811,51 @@
     ctx.fillStyle = lavaGlow;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle basalt quarry grid
+    // Irregular fractured quarry grid
     ctx.strokeStyle = "rgba(255, 145, 77, 0.045)";
     ctx.lineWidth = 1;
     const grid = 52;
     for (let x = 0; x < width; x += grid) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
+      ctx.lineTo(x + Math.sin(x * 0.02) * 10, height);
       ctx.stroke();
     }
     for (let y = 0; y < height; y += grid) {
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
+      ctx.lineTo(width, y + Math.cos(y * 0.02) * 10);
       ctx.stroke();
+    }
+
+    // Broken Glass Restricted Zones & Animated Cracks
+    for (const rz of restrictedZones) {
+      const pulse = 0.35 + Math.sin(rz.phase) * 0.15;
+      ctx.save();
+      ctx.translate(rz.x, rz.y);
+      ctx.fillStyle = `rgba(244, 63, 94, ${pulse * 0.35})`;
+      ctx.strokeStyle = `rgba(244, 63, 94, ${pulse + 0.3})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, rz.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated glass cracks
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.6)";
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.sin(rz.phase * 0.5) * 0.05;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * rz.r * 0.9, Math.sin(a) * rz.r * 0.9);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(244, 63, 94, 0.85)";
+      ctx.font = "700 10px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("RESTRICTED", 0, 4);
+      ctx.restore();
     }
 
     // Two Independent Quarry Lanes Divider & Ambient Terrain Glow
