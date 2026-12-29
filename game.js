@@ -16,6 +16,10 @@
   const measuredAreaEl = document.getElementById("measuredAreaValue");
   const accuracyEl = document.getElementById("accuracyValue");
   const timerEl = document.getElementById("timerValue");
+  const lane1Fill = document.getElementById("lane1Fill");
+  const lane2Fill = document.getElementById("lane2Fill");
+  const lane1Text = document.getElementById("lane1Text");
+  const lane2Text = document.getElementById("lane2Text");
   const healthFill = document.getElementById("healthFill");
 
   const tutorialBanner = document.getElementById("tutorialBanner");
@@ -173,6 +177,10 @@
   let resultAnimations = [];
   let levelTimer = 60;
   let territoriesClaimed = 0;
+  let lanes = [
+    { name: "Ember Lane", claimed: 0, goal: 2, completed: false, color: "#ff6b2b" },
+    { name: "Crystal Lane", claimed: 0, goal: 2, completed: false, color: "#22d3ee" },
+  ];
   let unlockedLevel = Number(localStorage.getItem("obsidian_unlocked_v1") || 1);
   let tutorialStep = 0; // 0 = inactive, 1 = place points, 2 = close, 3 = done
 
@@ -307,11 +315,31 @@
       resultAnimations.push({ x: center.x, y: center.y, radius: 10, maxRadius: 95, color: "#34d399", life: 0.65, maxLife: 0.65 });
       showBoundaryFeedback(`SUCCESS! ${lastAccuracy}% ACCURACY (+${bonus})`, "#34d399");
       territoriesClaimed++;
+      const laneIdx = center.x < width / 2 ? 0 : 1;
+      const lane = lanes[laneIdx];
+      if (!lane.completed) {
+        lane.claimed++;
+        if (lane.claimed >= lane.goal) {
+          lane.completed = true;
+          const laneBonus = 100 * selectedLevel;
+          score += laneBonus;
+          resultAnimations.push({
+            x: laneIdx === 0 ? width * 0.25 : width * 0.75,
+            y: height * 0.5,
+            radius: 15,
+            maxRadius: 160,
+            color: lane.color,
+            life: 0.9,
+            maxLife: 0.9,
+          });
+          showBoundaryFeedback(`${lane.name.toUpperCase()} COMPLETE! +${laneBonus}`, lane.color);
+        }
+      }
       if (tutorialStep === 2) {
         tutorialStep = 3;
         updateTutorialUI();
       }
-      if (territoriesClaimed >= 3) {
+      if (lanes[0].completed && lanes[1].completed) {
         activeBoundary = [];
         updateHUD();
         triggerVictory();
@@ -414,6 +442,10 @@
     lastAccuracy = null;
     levelTimer = 60;
     territoriesClaimed = 0;
+    lanes = [
+      { name: "Ember Lane", claimed: 0, goal: 2, completed: false, color: "#ff6b2b" },
+      { name: "Crystal Lane", claimed: 0, goal: 2, completed: false, color: "#22d3ee" },
+    ];
     tutorialStep = selectedLevel === 1 ? 1 : 0;
     generateTargetArea();
     boundaryFeedback.timer = 0;
@@ -482,6 +514,10 @@
     measuredAreaEl.textContent = lastMeasuredArea;
     accuracyEl.textContent = lastAccuracy === null ? "--%" : `${lastAccuracy}%`;
     timerEl.textContent = `${Math.ceil(levelTimer)}s`;
+    lane1Text.textContent = `${Math.min(lanes[0].claimed, lanes[0].goal)}/${lanes[0].goal}`;
+    lane2Text.textContent = `${Math.min(lanes[1].claimed, lanes[1].goal)}/${lanes[1].goal}`;
+    lane1Fill.style.width = `${Math.min(100, (lanes[0].claimed / lanes[0].goal) * 100)}%`;
+    lane2Fill.style.width = `${Math.min(100, (lanes[1].claimed / lanes[1].goal) * 100)}%`;
     const pct = Math.max(0, (player.health / player.maxHealth) * 100);
     healthFill.style.width = `${pct}%`;
     healthFill.style.background =
@@ -697,6 +733,18 @@
       ctx.lineTo(width, y);
       ctx.stroke();
     }
+
+    // Two Independent Quarry Lanes Divider & Ambient Terrain Glow
+    ctx.save();
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.28)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 10]);
+    ctx.beginPath();
+    ctx.moveTo(width / 2, 0);
+    ctx.lineTo(width / 2, height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
 
     // Glowing quarry crystals along the cavern walls
     for (const c of quarryCrystals) {

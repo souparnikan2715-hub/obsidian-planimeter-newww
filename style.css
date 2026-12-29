@@ -533,6 +533,34 @@ kbd {
   color: var(--text-main);
 }
 
+.lane-card {
+  min-width: 104px;
+}
+
+.lane-bar {
+  width: 96px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 7px;
+}
+
+.lane-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.lane1-fill {
+  background: linear-gradient(90deg, #ff6b2b, #fbbf24);
+}
+
+.lane2-fill {
+  background: linear-gradient(90deg, #22d3ee, #a855f7);
+}
+
 @media (max-width: 600px) {
   .hud {
     padding: 10px 12px;
